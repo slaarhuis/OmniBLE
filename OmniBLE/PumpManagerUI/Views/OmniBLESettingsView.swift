@@ -27,6 +27,8 @@ struct OmniBLESettingsView: View  {
 
     @State private var cancelingTempBasal = false
 
+    @State private var shareConnectionLog = false
+
     var supportedInsulinTypes: [InsulinType]
     
     @Environment(\.guidanceColors) var guidanceColors
@@ -493,9 +495,13 @@ struct OmniBLESettingsView: View  {
                 }
 
                 let localizedPodKeepAliveStr = LocalizedString("Pod Keep Alive", comment: "Title for the pod keep alive row and page")
-                NavigationLink(destination: PodKeepAliveView(title: localizedPodKeepAliveStr,
-                                                             initialValue: viewModel.podKeepAlivePreference,
-                                                             onChange: viewModel.setPodKeepAlive))
+                NavigationLink(destination: PodKeepAliveView(
+                    title: localizedPodKeepAliveStr,
+                    initialValue: viewModel.podKeepAlivePreference,
+                    onChange: viewModel.setPodKeepAlive,
+                    forceReconnect: viewModel.forceReconnectTapped,
+                    forceReconnectInProgress: $viewModel.forceReconnectInProgress
+                ))
                 {
                     HStack {
                         Text(localizedPodKeepAliveStr)
@@ -504,6 +510,26 @@ struct OmniBLESettingsView: View  {
                         Text(viewModel.podKeepAlivePreference.title)
                             .foregroundColor(Color.secondary)
                     }
+                }
+            }
+
+            Section {
+                Button(action: { viewModel.forceReconnectTapped() }) {
+                    HStack {
+                        if viewModel.forceReconnectInProgress {
+                            ProgressView()
+                        }
+                        Text("Refresh pod comms", comment: "Button to manually refresh the pod Bluetooth connection")
+                    }
+                }
+                .disabled(!viewModel.hasActivePod || viewModel.forceReconnectInProgress)
+
+                Text("Fetches pod status immediately. If disconnected, re-establishes the Bluetooth link. Does not drop an active connection.", comment: "Description for force reconnect button in pump settings")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+
+                Button(action: { shareConnectionLog = true }) {
+                    Text("Share connection log", comment: "Button to share OmniBLE connection diagnostics log")
                 }
             }
 
@@ -522,6 +548,12 @@ struct OmniBLESettingsView: View  {
             }
         }
         .alert(isPresented: $viewModel.alertIsPresented, content: { alert(for: viewModel.activeAlert!) })
+        .sheet(isPresented: $shareConnectionLog) {
+            ActivityView(
+                isPresented: $shareConnectionLog,
+                activityItems: ConnectionDiagnosticsLogger.logFileURLs()
+            )
+        }
         .insetGroupedListStyle()
         .navigationBarItems(trailing: doneButton)
         .navigationBarTitle(self.viewModel.viewTitle)

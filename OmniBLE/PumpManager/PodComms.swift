@@ -51,6 +51,10 @@ public class PodComms: CustomDebugStringConvertible {
     private var needsSessionEstablishment: Bool = false
 
     private let bluetoothManager = BluetoothManager()
+
+    var onRecoveryEscalationWithoutSession: ((String, String) -> Void)?
+
+    private let connectingWaitQueue = DispatchQueue(label: "com.OmniBLE.podComms.connectingWait")
     
     private var myId: UInt32
     private var podId: UInt32
@@ -62,9 +66,51 @@ public class PodComms: CustomDebugStringConvertible {
         self.myId = myId
         self.podId = podId
         bluetoothManager.connectionDelegate = self
+        bluetoothManager.recoveryDelegate = self
         if let podState = podState {
             bluetoothManager.connectToDevice(uuidString: podState.bleIdentifier)
         }
+    }
+
+    func forceReconnect() {
+        guard let bleIdentifier = podState?.bleIdentifier else { return }
+        bluetoothManager.forceReconnect(peripheralUUID: bleIdentifier)
+    }
+
+    func lastStuckConnectingEscalationAt(peripheralUUID: String) -> Date? {
+        bluetoothManager.lastStuckConnectingEscalationAt(peripheralUUID: peripheralUUID)
+    }
+
+    func bootstrapSettleRemaining(peripheralUUID: String, now: Date = Date()) -> TimeInterval {
+        bluetoothManager.bootstrapSettleRemaining(peripheralUUID: peripheralUUID, now: now)
+    }
+
+    func consumeBootstrapSettle(peripheralUUID: String) {
+        bluetoothManager.consumeBootstrapSettle(peripheralUUID: peripheralUUID)
+    }
+
+    /// V3: cancel + refresh peripheral + reconnect after bootstrap retries are exhausted.
+    func escalateLinkAfterBootstrapExhaustion() {
+        guard let bleIdentifier = podState?.bleIdentifier else { return }
+        bluetoothManager.escalateLinkAfterBootstrapExhaustion(peripheralUUID: bleIdentifier)
+    }
+
+    /// V3: full in-process BLE stack reset when link reset fails to restore pod session.
+    func performDeepStackReset(reason: String = "link_resets_without_session") {
+        guard let bleIdentifier = podState?.bleIdentifier else { return }
+        bluetoothManager.performDeepStackReset(peripheralUUID: bleIdentifier, reason: reason)
+    }
+
+    func isReconnectWatchdogArmed() -> Bool {
+        bluetoothManager.isReconnectWatchdogArmed()
+    }
+
+    var autoconnectPeripheralState: CBPeripheralState? {
+        manager?.peripheral.state
+    }
+
+    func isOutageRecoveryActive(now: Date = Date()) -> Bool {
+        bluetoothManager.isOutageRecoveryActive(now: now)
     }
 
     public func updateInsulinType(_ insulinType: InsulinType) {
@@ -127,6 +173,7 @@ public class PodComms: CustomDebugStringConvertible {
     public func forgetPod() {
         if let manager = manager {
             self.log.default("Removing %{public}@ from auto-connect ids", manager.peripheral)
+            bluetoothManager.disarmReconnectWatchdog()
             bluetoothManager.disconnectFromDevice(uuidString: manager.peripheral.identifier.uuidString)
         }
 
@@ -137,12 +184,17 @@ public class PodComms: CustomDebugStringConvertible {
     }
 
     public func prepForNewPod(myId: UInt32 = 0, podId: UInt32 = 0) {
+        bluetoothManager.disarmReconnectWatchdog()
         self.myId = myId
         self.podId = podId
 
         podStateLock.lock()
         self.podState = nil
         podStateLock.unlock()
+    }
+
+    func disarmReconnectWatchdog() {
+        bluetoothManager.disarmReconnectWatchdog()
     }
 
     public func connectToNewPod(_ completion: @escaping (Result<OmniBLE, Error>) -> Void) {
@@ -472,12 +524,103 @@ public class PodComms: CustomDebugStringConvertible {
 
     // Use to serialize a set of Pod Commands for a given session
     func runSession(withName name: String, _ block: @escaping (_ result: SessionRunResult) -> Void) {
+        let waitRounds = Storage.shared.podKeepAlive.value.usesReconnectStabilization
+            ? PodCommsConnectingWaitPolicy.maxWaitRounds
+            : 0
+        runSession(withName: name, connectingWaitRoundsRemaining: waitRounds, block: block)
+    }
 
-        guard let manager = manager, manager.peripheral.state == .connected else {
-            block(.failure(PodCommsError.podNotConnected))
+    private func runSession(
+        withName name: String,
+        connectingWaitRoundsRemaining: Int,
+        block: @escaping (_ result: SessionRunResult) -> Void
+    ) {
+        guard let manager = manager else {
+            failRunSessionNotConnected(name: name, manager: nil, block: block)
             return
         }
-        
+
+        if manager.peripheral.state == .connected {
+            startRunSession(withName: name, manager: manager, block: block)
+            return
+        }
+
+        if PodCommsConnectingWaitPolicy.shouldWaitForConnecting(
+            peripheralState: manager.peripheral.state,
+            stabilizationEnabled: Storage.shared.podKeepAlive.value.usesReconnectStabilization,
+            waitRoundsRemaining: connectingWaitRoundsRemaining
+        ) {
+            let waitRound = PodCommsConnectingWaitPolicy.maxWaitRounds - connectingWaitRoundsRemaining + 1
+            if Storage.shared.podKeepAlive.value.usesConnectBootstrapHardeningV3 {
+                bluetoothManager.noteConnectingEpisode(peripheralUUID: manager.peripheral.identifier.uuidString)
+            }
+            ConnectionDiagnosticsLogger.shared.log(
+                layer: "omnible_comms",
+                event: "connecting_wait",
+                podUUID: manager.peripheral.identifier.uuidString,
+                fields: [
+                    "sessionName": name,
+                    "waitRound": waitRound,
+                    "waitSec": PodCommsConnectingWaitPolicy.waitInterval,
+                    "peripheralState": manager.peripheral.state.rawValue,
+                    "waitRoundsRemaining": connectingWaitRoundsRemaining
+                ]
+            )
+
+            connectingWaitQueue.asyncAfter(deadline: .now() + PodCommsConnectingWaitPolicy.waitInterval) { [weak self] in
+                self?.runSession(
+                    withName: name,
+                    connectingWaitRoundsRemaining: connectingWaitRoundsRemaining - 1,
+                    block: block
+                )
+            }
+            return
+        }
+
+        failRunSessionNotConnected(name: name, manager: manager, block: block)
+    }
+
+    private func failRunSessionNotConnected(
+        name: String,
+        manager: PeripheralManager?,
+        block: @escaping (_ result: SessionRunResult) -> Void
+    ) {
+        let podUUID = manager?.peripheral.identifier.uuidString
+        var fields: [String: Any] = [
+            "sessionName": name,
+            "hasManager": manager != nil,
+            "peripheralState": manager?.peripheral.state.rawValue ?? -1
+        ]
+        fields.merge(bluetoothManager.connectionDiagnosticsFields(forPeripheralUUID: podUUID)) { _, new in new }
+        ConnectionDiagnosticsLogger.shared.log(
+            layer: "omnible_comms",
+            event: "pod_not_connected",
+            podUUID: podUUID,
+            fields: fields
+        )
+        if let podUUID, let manager {
+            bluetoothManager.handleSilentPodNotConnected(
+                peripheralUUID: podUUID,
+                sessionName: name,
+                peripheralState: manager.peripheral.state
+            )
+        }
+        block(.failure(PodCommsError.podNotConnected))
+    }
+
+    private func startRunSession(
+        withName name: String,
+        manager: PeripheralManager,
+        block: @escaping (_ result: SessionRunResult) -> Void
+    ) {
+        let sessionStart = Date()
+        ConnectionDiagnosticsLogger.shared.log(
+            layer: "omnible_comms",
+            event: "session_start",
+            podUUID: manager.peripheral.identifier.uuidString,
+            fields: ["sessionName": name]
+        )
+
         manager.runSession(withName: name) { () in
 
             // Synchronize access to podState
@@ -487,6 +630,17 @@ public class PodComms: CustomDebugStringConvertible {
             }
 
             guard self.podState != nil else {
+                ConnectionDiagnosticsLogger.shared.log(
+                    layer: "omnible_comms",
+                    event: "session_end",
+                    podUUID: manager.peripheral.identifier.uuidString,
+                    fields: [
+                        "sessionName": name,
+                        "success": false,
+                        "error": "noPodPaired",
+                        "durationMs": Int(Date().timeIntervalSince(sessionStart) * 1000)
+                    ]
+                )
                 block(.failure(PodCommsError.noPodPaired))
                 return
             }
@@ -494,6 +648,16 @@ public class PodComms: CustomDebugStringConvertible {
             let transport = PodMessageTransport(manager: manager, myId: self.myId, podId: self.podId, state: self.podState!.messageTransportState)
             transport.messageLogger = self.messageLogger
             let podSession = PodCommsSession(podState: self.podState!, transport: transport, delegate: self)
+            ConnectionDiagnosticsLogger.shared.log(
+                layer: "omnible_comms",
+                event: "session_end",
+                podUUID: manager.peripheral.identifier.uuidString,
+                fields: [
+                    "sessionName": name,
+                    "success": true,
+                    "durationMs": Int(Date().timeIntervalSince(sessionStart) * 1000)
+                ]
+            )
             block(.success(session: podSession))
         }
     }
@@ -517,6 +681,7 @@ public class PodComms: CustomDebugStringConvertible {
 extension PodComms: OmniBLEConnectionDelegate {
     func omnipodPeripheralWasRestored(manager: PeripheralManager) {
         if let podState = podState, manager.peripheral.identifier.uuidString == podState.bleIdentifier {
+            needsSessionEstablishment = true
             self.manager = manager
             self.delegate?.omnipodPeripheralWasRestored(manager: manager)
         }
@@ -544,6 +709,18 @@ extension PodComms: OmniBLEConnectionDelegate {
         }
     }
 
+    func omnipodPeripheralPrepareForDeepReset(peripheralUUID: String) {
+        guard let podState = podState, podState.bleIdentifier == peripheralUUID else { return }
+        manager = nil
+        needsSessionEstablishment = true
+    }
+
+}
+
+extension PodComms: OmniBLERecoveryDelegate {
+    func omnibleRecoveryEscalationWithoutSession(peripheralUUID: String, reason: String) {
+        onRecoveryEscalationWithoutSession?(peripheralUUID, reason)
+    }
 }
 
 // MARK: - PeripheralManagerDelegate
@@ -566,9 +743,21 @@ extension PodComms: PeripheralManagerDelegate {
                 try manager.sendHello(myId: myId)
                 try manager.enableNotifications() // Seemingly this cannot be done before the hello command, or the pod disconnects
                 try self.establishNewSession()
+                needsSessionEstablishment = false
+                ConnectionDiagnosticsLogger.shared.log(
+                    layer: "omnible_comms",
+                    event: "session_established",
+                    podUUID: manager.peripheral.identifier.uuidString
+                )
                 self.delegate?.podCommsDidEstablishSession(self)
             } catch {
                 self.log.error("Pod session sync error: %{public}@", String(describing: error))
+                ConnectionDiagnosticsLogger.shared.log(
+                    layer: "omnible_comms",
+                    event: "session_establishment_failed",
+                    podUUID: manager.peripheral.identifier.uuidString,
+                    fields: ["error": String(describing: error)]
+                )
             }
 
         } else {

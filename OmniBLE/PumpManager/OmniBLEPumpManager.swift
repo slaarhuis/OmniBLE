@@ -110,6 +110,9 @@ public class OmniBLEPumpManager: DeviceManager {
 
         self.podComms.delegate = self
         self.podComms.messageLogger = self
+        self.podComms.onRecoveryEscalationWithoutSession = { [weak self] podUUID, reason in
+            self?.noteRecoveryEscalationWithoutSession(podUUID: podUUID, reason: reason)
+        }
 
         let nc = NotificationCenter.default
         nc.addObserver(
@@ -126,10 +129,274 @@ public class OmniBLEPumpManager: DeviceManager {
         )
 
         // Needed setup if pod keep alives might be used
-        podKeepAliveSetup(refresh: refresh)
+        podKeepAliveSetup(
+            refresh: { [weak self] in self?.refresh() },
+            connectBootstrapFetch: { [weak self] in self?.connectBootstrapStatusFetch() }
+        )
     }
 
-    func refresh() {
+    /// V2/V3: deferred post-escalation bootstrap with retry on pod-not-connected flop.
+    func connectBootstrapStatusFetch() {
+        guard Storage.shared.podKeepAlive.value.usesReconnectStabilization else {
+            refresh(bypassJITPolicy: true)
+            return
+        }
+
+        let v3Hardening = Storage.shared.podKeepAlive.value.usesConnectBootstrapHardeningV3
+        let podUUID = podComms.manager?.peripheral.identifier.uuidString
+        let now = Date()
+        let lastEscalation = podUUID.flatMap { podComms.lastStuckConnectingEscalationAt(peripheralUUID: $0) }
+        let escalationDeferSec = ConnectBootstrapPolicy.additionalDeferAfterEscalation(now: now, lastEscalationAt: lastEscalation)
+        var deferSec = escalationDeferSec
+
+        if v3Hardening, let podUUID {
+            let settleDeferSec = podComms.bootstrapSettleRemaining(peripheralUUID: podUUID, now: now)
+            deferSec = max(escalationDeferSec, settleDeferSec)
+            if settleDeferSec > 0 {
+                ConnectionDiagnosticsLogger.shared.log(
+                    layer: "omnible_keepalive",
+                    event: "connect_bootstrap_deferred",
+                    podUUID: podUUID,
+                    fields: [
+                        "reason": "post_connecting_settle",
+                        "deferSec": settleDeferSec
+                    ]
+                )
+            }
+        }
+
+        if escalationDeferSec > 0 {
+            ConnectionDiagnosticsLogger.shared.log(
+                layer: "omnible_keepalive",
+                event: "connect_bootstrap_deferred",
+                podUUID: podUUID,
+                fields: [
+                    "reason": "post_escalation",
+                    "deferSec": escalationDeferSec
+                ]
+            )
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + deferSec) { [weak self] in
+            self?.performConnectBootstrapFetch(attempt: 1, podUUID: podUUID, v3Hardening: v3Hardening)
+        }
+    }
+
+    private func performConnectBootstrapFetch(attempt: Int, podUUID: String?, v3Hardening: Bool) {
+        if attempt == 1 {
+            bootstrapExhaustionEscalationsInEpisode = 0
+            if let podUUID, v3Hardening {
+                podComms.consumeBootstrapSettle(peripheralUUID: podUUID)
+            }
+        }
+
+        ConnectionDiagnosticsLogger.shared.log(
+            layer: "omnible_keepalive",
+            event: "connect_bootstrap_fetch",
+            podUUID: podUUID,
+            fields: ["attempt": attempt]
+        )
+
+        getPodStatus { [weak self] result in
+            guard let self else { return }
+
+            switch result {
+            case .success:
+                self.bootstrapExhaustionEscalationsInEpisode = 0
+                self.resetOutageRecoveryCounters()
+                return
+            case .failure(let error):
+                guard let podError = self.podCommsError(from: error) else { return }
+
+                if ConnectBootstrapPolicy.shouldRetryBootstrap(attempt: attempt, error: podError, v3Hardening: v3Hardening) {
+                    let retryAfterSec = ConnectBootstrapPolicy.retryInterval(v3Hardening: v3Hardening)
+                    ConnectionDiagnosticsLogger.shared.log(
+                        layer: "omnible_keepalive",
+                        event: "connect_bootstrap_retry",
+                        podUUID: podUUID,
+                        fields: [
+                            "attempt": attempt + 1,
+                            "retryAfterSec": retryAfterSec
+                        ]
+                    )
+
+                    DispatchQueue.main.asyncAfter(deadline: .now() + retryAfterSec) { [weak self] in
+                        self?.performConnectBootstrapFetch(attempt: attempt + 1, podUUID: podUUID, v3Hardening: v3Hardening)
+                    }
+                    return
+                }
+
+                guard ConnectBootstrapPolicy.isBootstrapExhausted(attempt: attempt, error: podError, v3Hardening: v3Hardening),
+                      let podUUID,
+                      ConnectBootstrapPolicy.shouldEscalateAfterBootstrapExhaustion(
+                          exhaustionCountInEpisode: self.bootstrapExhaustionEscalationsInEpisode,
+                          lastEscalationAt: self.podComms.lastStuckConnectingEscalationAt(peripheralUUID: podUUID)
+                      )
+                else {
+                    return
+                }
+
+                let peripheralState = self.podComms.autoconnectPeripheralState ?? .disconnected
+                let outageActive = self.podComms.isOutageRecoveryActive()
+                if v3Hardening,
+                   OutageRecoveryMode.shouldSkipBootstrapLinkReset(
+                       isOutageActive: outageActive,
+                       peripheralState: peripheralState
+                   )
+                {
+                    ConnectionDiagnosticsLogger.shared.log(
+                        layer: "omnible_keepalive",
+                        event: "connect_bootstrap_exhausted",
+                        podUUID: podUUID,
+                        fields: [
+                            "attempt": attempt,
+                            "action": "patient_watchdog",
+                            "peripheralState": peripheralState.rawValue
+                        ]
+                    )
+                    return
+                }
+
+                self.bootstrapExhaustionEscalationsInEpisode += 1
+                ConnectionDiagnosticsLogger.shared.log(
+                    layer: "omnible_keepalive",
+                    event: "connect_bootstrap_exhausted",
+                    podUUID: podUUID,
+                    fields: [
+                        "attempt": attempt,
+                        "action": "bootstrap_link_reset",
+                        "peripheralState": peripheralState.rawValue
+                    ]
+                )
+                self.podComms.escalateLinkAfterBootstrapExhaustion()
+            }
+        }
+    }
+
+    private func noteRecoveryEscalationWithoutSession(podUUID: String, reason: String) {
+        guard Storage.shared.podKeepAlive.value.usesConnectBootstrapHardeningV3 else { return }
+
+        linkResetsWithoutSessionInOutage += 1
+        ConnectionDiagnosticsLogger.shared.log(
+            layer: "omnible_keepalive",
+            event: "link_reset_without_session",
+            podUUID: podUUID,
+            fields: [
+                "linkResetCount": linkResetsWithoutSessionInOutage,
+                "reason": reason
+            ]
+        )
+        scheduleDeepStackResetCheckIfNeeded(podUUID: podUUID)
+    }
+
+    private func resetOutageRecoveryCounters() {
+        linkResetsWithoutSessionInOutage = 0
+        deepResetsInOutage = 0
+        autoForceReconnectUsedInOutage = false
+        pendingDeepResetCheck?.cancel()
+        pendingDeepResetCheck = nil
+    }
+
+    private func scheduleDeepStackResetCheckIfNeeded(podUUID: String) {
+        guard Storage.shared.podKeepAlive.value.usesConnectBootstrapHardeningV3 else { return }
+
+        pendingDeepResetCheck?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.evaluateDeepStackResetIfNeeded(podUUID: podUUID)
+        }
+        pendingDeepResetCheck = work
+
+        let lastExchange = Storage.shared.lastUpdateTime.value
+        let exchangeAgeSec = lastExchange == .distantPast
+            ? TimeInterval.greatestFiniteMagnitude
+            : Date().timeIntervalSince(lastExchange)
+        let checkDelaySec = DeepStackResetPolicy.deepResetCheckDelay(exchangeAgeSec: exchangeAgeSec)
+
+        ConnectionDiagnosticsLogger.shared.log(
+            layer: "omnible_keepalive",
+            event: "deep_stack_reset_scheduled",
+            podUUID: podUUID,
+            fields: [
+                "checkDelaySec": checkDelaySec,
+                "linkResetCount": linkResetsWithoutSessionInOutage,
+                "exchangeAgeSec": exchangeAgeSec
+            ]
+        )
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + checkDelaySec, execute: work)
+    }
+
+    private func evaluateDeepStackResetIfNeeded(podUUID: String) {
+        guard Storage.shared.podKeepAlive.value.usesConnectBootstrapHardeningV3 else { return }
+
+        let now = Date()
+        guard DeepStackResetPolicy.shouldPerformDeepReset(
+            linkResetsWithoutSession: linkResetsWithoutSessionInOutage,
+            deepResetsInOutage: deepResetsInOutage,
+            lastDeepResetAt: lastDeepStackResetAt,
+            now: now
+        ) else {
+            return
+        }
+
+        deepResetsInOutage += 1
+        lastDeepStackResetAt = now
+        podComms.performDeepStackReset(reason: "link_resets_without_session")
+    }
+
+    private func considerOutageRecoveryOnForeground() {
+        guard Storage.shared.podKeepAlive.value.usesConnectBootstrapHardeningV3 else { return }
+        guard podComms.isReconnectWatchdogArmed() else { return }
+
+        let lastExchange = Storage.shared.lastUpdateTime.value
+        guard lastExchange != .distantPast else { return }
+        let exchangeAge = Date().timeIntervalSince(lastExchange)
+        guard exchangeAge >= DeepStackResetPolicy.outageExchangeAgeThreshold else { return }
+
+        guard let podUUID = podComms.manager?.peripheral.identifier.uuidString ?? state.podState?.bleIdentifier else {
+            return
+        }
+
+        evaluateDeepStackResetIfNeeded(podUUID: podUUID)
+
+        guard !autoForceReconnectUsedInOutage else { return }
+        autoForceReconnectUsedInOutage = true
+        ConnectionDiagnosticsLogger.shared.log(
+            layer: "omnible_keepalive",
+            event: "outage_foreground_force_reconnect",
+            podUUID: podUUID,
+            fields: ["exchangeAgeSec": exchangeAge]
+        )
+        podComms.forceReconnect()
+    }
+
+    private func podCommsError(from pumpError: PumpManagerError) -> PodCommsError? {
+        guard case .communication(let error) = pumpError else { return nil }
+        return error as? PodCommsError
+    }
+
+    func refresh(bypassJITPolicy: Bool = false) {
+        if Storage.shared.podKeepAlive.value.usesJustInTimePolicy,
+           PodKeepAlivePolicy.shouldSkipKeepAlivePing(
+               lastExchange: Storage.shared.lastUpdateTime.value,
+               bypassForConnectBootstrap: bypassJITPolicy
+           )
+        {
+            self.log.debug("Skipping just-in-time keep-alive ping; pod likely disconnected")
+            ConnectionDiagnosticsLogger.shared.log(
+                layer: "omnible_keepalive",
+                event: "ping_skipped",
+                podUUID: podComms.manager?.peripheral.identifier.uuidString,
+                fields: ["reason": "jit_policy"]
+            )
+            return
+        }
+        ConnectionDiagnosticsLogger.shared.log(
+            layer: "omnible_keepalive",
+            event: "ping_sent",
+            podUUID: podComms.manager?.peripheral.identifier.uuidString,
+            fields: ["reason": bypassJITPolicy ? "connect_bootstrap" : "pump_refresh"]
+        )
         // run in a separate thread?
         self.getPodStatus() { _ in }
     }
@@ -221,6 +488,7 @@ public class OmniBLEPumpManager: DeviceManager {
             }
 
             if oldValue.podState?.setupProgress != newValue.podState?.setupProgress, newValue.podState?.setupProgress == .completed {
+                setPodKeepAliveForceContinuous(false)
                 self.pumpDelegate.notify() { (delegate) in
                     let date = Date()
                     let event = NewPumpEvent(date: date, dose: nil, raw: "Pod Change \(date)".data(using: .utf8)!, title: "Pod Change", type: .replaceComponent(componentType: .pump))
@@ -260,6 +528,14 @@ public class OmniBLEPumpManager: DeviceManager {
         let podAddress = String(format: "%04X", self.state.podId)
         // Not dispatching here; if delegate queue is blocked, timestamps will be delayed
         self.pumpDelegate.delegate?.deviceManager(self, logEventForDeviceIdentifier: podAddress, type: type, message: message, completion: nil)
+        if type == .connection {
+            ConnectionDiagnosticsLogger.shared.log(
+                layer: "omnible_comms",
+                event: "persistent_log",
+                podUUID: podComms.manager?.peripheral.identifier.uuidString,
+                fields: ["message": message, "type": "connection"]
+            )
+        }
     }
     
     // Not persisted
@@ -284,9 +560,43 @@ public class OmniBLEPumpManager: DeviceManager {
         podComms.manager?.peripheral.state == .connected
     }
 
+    /// Re-establishes a dropped or phantom BLE link (cancel + reconnect), then fetches pod status.
+    public func forceReconnect(completion: (() -> Void)? = nil) {
+        guard hasActivePod else {
+            completion?()
+            return
+        }
+
+        let podUUID = podComms.manager?.peripheral.identifier.uuidString
+        let peripheralState = podComms.manager?.peripheral.state.rawValue ?? -1
+        ConnectionDiagnosticsLogger.shared.log(
+            layer: "omnible_keepalive",
+            event: "force_reconnect_user",
+            podUUID: podUUID,
+            fields: [
+                "peripheralState": peripheralState,
+                "action": "link_reset"
+            ]
+        )
+
+        podComms.forceReconnect()
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+            guard let self else {
+                completion?()
+                return
+            }
+            self.refresh(bypassJITPolicy: true)
+            self.getPodStatus { _ in
+                completion?()
+            }
+        }
+    }
+
     func omnipodPeripheralDidConnect(manager: PeripheralManager) {
         logDeviceCommunication("Pod connected \(manager.peripheral.identifier.uuidString)", type: .connection)
         notifyPodConnectionStateDidChange(isConnected: true)
+        bootstrapPodKeepAliveOnConnect(podUUID: manager.peripheral.identifier.uuidString)
     }
 
     func omnipodPeripheralDidDisconnect(peripheral: CBPeripheral, error: Error?) {
@@ -316,9 +626,26 @@ public class OmniBLEPumpManager: DeviceManager {
 
     @objc func appMovedToForeground() {
         backgroundTask.stopBackgroundTask()
+        considerOutageRecoveryOnForeground()
     }
 
     private let pumpDelegate = WeakSynchronizedDelegate<PumpManagerDelegate>()
+
+    /// V3: bootstrap exhaustion escalations in the current post-connect fetch episode.
+    private var bootstrapExhaustionEscalationsInEpisode = 0
+
+    /// V3: Tier-1 link resets without session_established in the current outage.
+    private var linkResetsWithoutSessionInOutage = 0
+
+    /// V3: Tier-2 deep stack resets in the current outage.
+    private var deepResetsInOutage = 0
+
+    private var lastDeepStackResetAt: Date?
+
+    private var pendingDeepResetCheck: DispatchWorkItem?
+
+    /// V3: one automatic force-reconnect per outage when the app returns to foreground.
+    private var autoForceReconnectUsedInOutage = false
 
     public let log = OSLog(category: "OmniBLEPumpManager")
 
@@ -842,6 +1169,9 @@ extension OmniBLEPumpManager {
 
         self.podComms.delegate = self
         self.podComms.messageLogger = self
+        self.podComms.onRecoveryEscalationWithoutSession = { [weak self] podUUID, reason in
+            self?.noteRecoveryEscalationWithoutSession(podUUID: podUUID, reason: reason)
+        }
 
         self.resetPerPodPumpManagerState()
 
@@ -855,6 +1185,7 @@ extension OmniBLEPumpManager {
     // MARK: - Pairing
 
     func connectToNewPod(completion: @escaping (Result<OmniBLE, Error>) -> Void) {
+        setPodKeepAliveForceContinuous(true)
         podComms.connectToNewPod { result in
             if case .success = result {
                 self.pumpDelegate.notify { (delegate) in
@@ -867,6 +1198,7 @@ extension OmniBLEPumpManager {
 
     // Called on the main thread
     public func pairAndPrime(completion: @escaping (PumpManagerResult<TimeInterval>) -> Void) {
+        setPodKeepAliveForceContinuous(true)
         #if targetEnvironment(simulator)
         // If we're in the simulator, create a mock PodState
         let mockFaultDuringPairing = false
@@ -942,10 +1274,8 @@ extension OmniBLEPumpManager {
 
                         if self.usingInPlayPod == true && self.iPhoneWithPossibleInPlayIssues {
                             if Storage.shared.podKeepAlive.value == .disabled {
-                                // Enable the most conservative pod keep alive mode
-                                // that should work through the for pod setup process.
-                                self.log.debug("@@@ Enabling pod keep alives")
-                                Storage.shared.podKeepAlive.value = .whenOpen
+                                self.log.debug("@@@ Enabling just-in-time pod keep alives")
+                                Storage.shared.podKeepAlive.value = PodKeepAlive.defaultJustInTimeMode
                             }
                         }
                         // Calls completion
@@ -971,7 +1301,7 @@ extension OmniBLEPumpManager {
 
     // Called on the main thread
     public func insertCannula(completion: @escaping (Result<TimeInterval,OmniBLEPumpManagerError>) -> Void) {
-        
+        setPodKeepAliveForceContinuous(true)
         #if targetEnvironment(simulator)
         let mockDelay = TimeInterval(seconds: 3)
         let mockFaultDuringInsertCannula = false
@@ -1330,6 +1660,8 @@ extension OmniBLEPumpManager {
     // The UI is responsible for serializing calls to this method;
     // it does not handle concurrent calls.
     public func deactivatePod(completion: @escaping (OmniBLEPumpManagerError?) -> Void) {
+        setPodKeepAliveForceContinuous(false)
+        podComms.disarmReconnectWatchdog()
         #if targetEnvironment(simulator)
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + .seconds(2)) {
             completion(nil)
@@ -2545,9 +2877,9 @@ extension OmniBLEPumpManager: PumpManager {
             return true // all iPhone16's currently have possible InPlay issues
         }
 
-        // Are we running on an iPhone 17e (Apple model # "iPhone18,5", sigh)?
+        // Are we running on an iPhone 17e (Apple model # "iPhone18,3", sigh)?
         // Other iPhone 17 models ("iPhone18,N for N != 3) have been OK so far.
-        if iPhoneType == "iPhone18,5" {
+        if iPhoneType == "iPhone18,3" {
             return true // the iPhone 17e currenlty has possible InPlay issues
         }
 
@@ -2581,6 +2913,7 @@ extension OmniBLEPumpManager: MessageLogger {
 extension OmniBLEPumpManager: PodCommsDelegate {
 
     func podCommsDidEstablishSession(_ podComms: PodComms) {
+        resetOutageRecoveryCounters()
 
         podComms.runSession(withName: "Post-connect status fetch") { result in
             switch result {
@@ -2591,9 +2924,16 @@ extension OmniBLEPumpManager: PodCommsDelegate {
                     return self.store(doses: doses, in: session)
                 }
                 self.issueHeartbeatIfNeeded()
-            case .failure:
-                // Errors can be ignored here.
-                break
+                if Storage.shared.podKeepAlive.value.usesJustInTimePolicy {
+                    reschedulePodKeepAlive()
+                }
+            case .failure(let error):
+                ConnectionDiagnosticsLogger.shared.log(
+                    layer: "omnible_comms",
+                    event: "post_connect_status_failed",
+                    podUUID: podComms.manager?.peripheral.identifier.uuidString,
+                    fields: ["error": String(describing: error)]
+                )
             }
         }
         

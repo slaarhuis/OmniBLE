@@ -46,6 +46,12 @@ class OmniBLESettingsViewModel: ObservableObject {
 
     @Published var podConnected: Bool
 
+    @Published var forceReconnectInProgress: Bool = false
+
+    var hasActivePod: Bool {
+        pumpManager.hasActivePod
+    }
+
     var activatedAtString: String {
         if let activatedAt = activatedAt {
             return dateFormatter.string(from: activatedAt)
@@ -484,6 +490,14 @@ class OmniBLESettingsViewModel: ObservableObject {
 
     public var allowedTempBasalRates: [Double] {
         return Pod.supportedTempBasalRates.filter { $0 <= pumpManager.state.maximumTempBasalRate }
+    }
+
+    func forceReconnectTapped() {
+        guard hasActivePod, !forceReconnectInProgress else { return }
+        forceReconnectInProgress = true
+        pumpManager.forceReconnect { [weak self] in
+            self?.forceReconnectInProgress = false
+        }
     }
 }
 

@@ -59,6 +59,10 @@ class PeripheralManager: NSObject {
         return queue
     }()
 
+    var hasActiveCommandSession: Bool {
+        sessionQueue.operationCount > 0
+    }
+
     /// The condition used to signal command completion
     let commandLock = NSCondition()
 
@@ -475,6 +479,16 @@ extension PeripheralManager {
             dataQueue.removeAll()
         }
         queueLock.unlock()
+    }
+
+    /// V3: drain in-flight sessions and force reconfiguration after deep stack reset.
+    func resetForDeepStackRecovery() {
+        sessionQueue.cancelAllOperations()
+        queue.async {
+            self.clearCommsQueues()
+            self.needsConfiguration = true
+            self.idleStart = nil
+        }
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnect peripheral: CBPeripheral, error: Error?) {

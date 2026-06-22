@@ -37,6 +37,8 @@
 		10289E832739F917000339E6 /* SessionEstablisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10289E822739F917000339E6 /* SessionEstablisher.swift */; };
 		1029AE4827094D0E00B7F5B6 /* OmniBLEPumpManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1029AE4627094D0E00B7F5B6 /* OmniBLEPumpManager.swift */; };
 		1029AE4927094D0E00B7F5B6 /* OmniBLEPumpManagerState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1029AE4727094D0E00B7F5B6 /* OmniBLEPumpManagerState.swift */; };
+		D87B14602E73D80000B1F834 /* PodKeepAlivePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D87B14612E73D80000B1F834 /* PodKeepAlivePolicy.swift */; };
+		D87B14802E73DA0000B1F834 /* ConnectionDiagnosticsLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = D87B14812E73DA0000B1F834 /* ConnectionDiagnosticsLogger.swift */; };
 		1029AE4B27094DDC00B7F5B6 /* OmniBLEPumpManager+UI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1029AE4A27094DDC00B7F5B6 /* OmniBLEPumpManager+UI.swift */; };
 		1029AE4F27094E1900B7F5B6 /* OmniBLEUI.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1029AE4E27094E1900B7F5B6 /* OmniBLEUI.xcassets */; };
 		10389A2326FF7841002115E9 /* PodInfoPulseLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10389A0426FF7841002115E9 /* PodInfoPulseLog.swift */; };
@@ -179,6 +181,7 @@
 		D85AEAC42B13083F00081044 /* ReadPodInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D85AEAC32B13083F00081044 /* ReadPodInfoView.swift */; };
 		D87B145D2E73D71300B1F834 /* blank.wav in Resources */ = {isa = PBXBuildFile; fileRef = D87B145C2E73D71300B1F834 /* blank.wav */; };
 		D87B145F2E73D72D00B1F834 /* PodKeepAliveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D87B145E2E73D72D00B1F834 /* PodKeepAliveView.swift */; };
+		D87B14622E73D81000B1F834 /* PodKeepAlivePolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D87B14632E73D81000B1F834 /* PodKeepAlivePolicyTests.swift */; };
 		D8896C6227890E6B00E09A96 /* DetailedStatus+OmniBLE.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8896C6127890E6B00E09A96 /* DetailedStatus+OmniBLE.swift */; };
 		D895BF5B275DE64000D51FC7 /* StringLengthPrefixEncoding.swift in Sources */ = {isa = PBXBuildFile; fileRef = D895BF5A275DE64000D51FC7 /* StringLengthPrefixEncoding.swift */; };
 		D897B06B29347ED500FDB009 /* BolusDeliveryTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = D897B06A29347ED500FDB009 /* BolusDeliveryTable.swift */; };
@@ -295,6 +298,8 @@
 		10289E822739F917000339E6 /* SessionEstablisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionEstablisher.swift; sourceTree = "<group>"; };
 		1029AE4627094D0E00B7F5B6 /* OmniBLEPumpManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = OmniBLEPumpManager.swift; sourceTree = "<group>"; };
 		1029AE4727094D0E00B7F5B6 /* OmniBLEPumpManagerState.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = OmniBLEPumpManagerState.swift; sourceTree = "<group>"; };
+		D87B14612E73D80000B1F834 /* PodKeepAlivePolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodKeepAlivePolicy.swift; sourceTree = "<group>"; };
+		D87B14812E73DA0000B1F834 /* ConnectionDiagnosticsLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionDiagnosticsLogger.swift; sourceTree = "<group>"; };
 		1029AE4A27094DDC00B7F5B6 /* OmniBLEPumpManager+UI.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "OmniBLEPumpManager+UI.swift"; sourceTree = "<group>"; };
 		1029AE4E27094E1900B7F5B6 /* OmniBLEUI.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = OmniBLEUI.xcassets; sourceTree = "<group>"; };
 		10389A0426FF7841002115E9 /* PodInfoPulseLog.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PodInfoPulseLog.swift; sourceTree = "<group>"; };
@@ -439,6 +444,7 @@
 		D85AEAC32B13083F00081044 /* ReadPodInfoView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ReadPodInfoView.swift; sourceTree = "<group>"; };
 		D87B145C2E73D71300B1F834 /* blank.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = blank.wav; sourceTree = "<group>"; };
 		D87B145E2E73D72D00B1F834 /* PodKeepAliveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodKeepAliveView.swift; sourceTree = "<group>"; };
+		D87B14632E73D81000B1F834 /* PodKeepAlivePolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodKeepAlivePolicyTests.swift; sourceTree = "<group>"; };
 		D8896C6127890E6B00E09A96 /* DetailedStatus+OmniBLE.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "DetailedStatus+OmniBLE.swift"; sourceTree = "<group>"; };
 		D895BF5A275DE64000D51FC7 /* StringLengthPrefixEncoding.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StringLengthPrefixEncoding.swift; sourceTree = "<group>"; };
 		D897B06A29347ED500FDB009 /* BolusDeliveryTable.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BolusDeliveryTable.swift; sourceTree = "<group>"; };
@@ -620,6 +626,7 @@
 				D802CCFF27DD98B80072E3A1 /* MessageTests.swift */,
 				C10D6D6B27A2393800F53D58 /* OmniBLETests.swift */,
 				D802CD0427DD98C10072E3A1 /* PodCommsSessionTests.swift */,
+				D87B14632E73D81000B1F834 /* PodKeepAlivePolicyTests.swift */,
 				D802CD0127DD98C10072E3A1 /* PodInfoTests.swift */,
 				D802CD0227DD98C10072E3A1 /* PodStateTests.swift */,
 				D802CD0327DD98C10072E3A1 /* StatusTests.swift */,
@@ -647,6 +654,7 @@
 				10389A2226FF7841002115E9 /* MessageTransport.swift */,
 				1029AE4627094D0E00B7F5B6 /* OmniBLEPumpManager.swift */,
 				1029AE4727094D0E00B7F5B6 /* OmniBLEPumpManagerState.swift */,
+				D87B14612E73D80000B1F834 /* PodKeepAlivePolicy.swift */,
 				102111422709462300784F13 /* PodCommsSession.swift */,
 				1021114C2709467400784F13 /* PodComms.swift */,
 				102111402709462300784F13 /* PodState.swift */,
@@ -718,6 +726,7 @@
 				8475314E26EDA193009FD801 /* NibLoadable.swift */,
 				10289E67271B2A08000339E6 /* NumberFormatter.swift */,
 				8475314B26EDA193009FD801 /* OSLog.swift */,
+				D87B14812E73DA0000B1F834 /* ConnectionDiagnosticsLogger.swift */,
 				8475314626EDA193009FD801 /* TimeInterval.swift */,
 				8475314F26EDA193009FD801 /* TimeZone.swift */,
 				8475314C26EDA193009FD801 /* UIColor.swift */,
@@ -1038,10 +1047,11 @@
 				tr,
 				ar,
 				cs,
+				hi,
 				sk,
+				ce,
 				hu,
 				uk,
-				ko,
 			);
 			mainGroup = 84752E7826ED0FFE009FD801;
 			packageReferences = (
@@ -1166,6 +1176,7 @@
 				C1F67E9827975B830017487F /* CheckInsertedCannulaView.swift in Sources */,
 				10389A3C26FF7841002115E9 /* Message.swift in Sources */,
 				8475315826EDA193009FD801 /* OSLog.swift in Sources */,
+				D87B14802E73DA0000B1F834 /* ConnectionDiagnosticsLogger.swift in Sources */,
 				84752ED726ED13F5009FD801 /* X25519KeyGenerator.swift in Sources */,
 				C1F67EC527975F360017487F /* InsertCannulaViewModel.swift in Sources */,
 				D87B145F2E73D72D00B1F834 /* PodKeepAliveView.swift in Sources */,
@@ -1217,6 +1228,7 @@
 				10389A3926FF7841002115E9 /* PodInfoResponse.swift in Sources */,
 				84752EE226ED13F5009FD801 /* PayloadJoiner.swift in Sources */,
 				1029AE4827094D0E00B7F5B6 /* OmniBLEPumpManager.swift in Sources */,
+				D87B14602E73D80000B1F834 /* PodKeepAlivePolicy.swift in Sources */,
 				10389A3526FF7841002115E9 /* BeepConfigCommand.swift in Sources */,
 				1016325D27185EE5007A3BC2 /* AlertSlot.swift in Sources */,
 				C1F67EC827975F360017487F /* DeactivatePodViewModel.swift in Sources */,
@@ -1252,6 +1264,7 @@
 				D802CCFC27DD97210072E3A1 /* AcknowledgeAlertsTests.swift in Sources */,
 				A9A5BCF1276C1E5F00B02C86 /* EnDecryptTests.swift in Sources */,
 				D802CD0927DD98C10072E3A1 /* PodCommsSessionTests.swift in Sources */,
+				D87B14622E73D81000B1F834 /* PodKeepAlivePolicyTests.swift in Sources */,
 				D802CD0827DD98C10072E3A1 /* StatusTests.swift in Sources */,
 				C10D6D6C27A2393800F53D58 /* OmniBLETests.swift in Sources */,
 				A9A5BCF2276C1E6D00B02C86 /* PayloadSplitterTest.swift in Sources */,

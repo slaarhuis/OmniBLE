@@ -315,6 +315,7 @@ class PodMessageTransport: MessageTransport {
 
         log.default("Recv(Hex): %{public}@", data.hexadecimalString)
         messageLogger?.didReceive(data)
+        gotPodResponse()
 
         return response
     }

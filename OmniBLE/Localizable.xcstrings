@@ -1228,7 +1228,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\nStadiul administrării: %1$@"
+            "value" : "\nStadiul livrării: %1$@"
           }
         },
         "ru" : {
@@ -2860,12 +2860,6 @@
             "state" : "new",
             "value" : "%1$@ %2$@..."
           }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@..."
-          }
         }
       }
     },
@@ -3692,7 +3686,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ nu a putut comunica cu pompa de pe corpul dumneavoastră din %2$@. \n \nNu înlăturați pompa fără a derula pentru a citi întregul ecran. \n \nComunicarea a fost întreruptă într-un moment critic. Informațiile despre insulina activă / rata bazală temporară ale pompei sunt incerte. \n \nPuteți dezactiva și activa Bluetooth-ul telefonului sau puteți închide și reporni aplicația. (Așteptați până la 30 de secunde pentru recuperare.) \n \nDacă decideți să renunțați deoarece comunicarea nu poate fi restabilită, atingeți butonul Înlăturați pompa, urmați pașii și porniți o pompă nouă. \nMonitorizați-vă cu atenție glicemia pentru următoarele 6 ore, deoarece este posibil să existe sau nu insulină care acționează activ în corpul dumneavoastră și pe care %3$@ nu o poate afișa."
+            "value" : "%1$@ nu a putut comunica cu pompa de pe corpul dumneavoastră din %2$@. \n \nNu înlăturați pompa fără a derula pentru a citi întregul ecran. \n \nComunicarea a fost întreruptă într-un moment critic. Informațiile despre insulina activă / rata bazală temporară ale pompei sunt incerte. \n \nPuteți dezactiva și activa Bluetooth-ul telefonului sau puteți închide și reporni aplicația. (Așteptați până la 30 de secunde pentru recuperare.) \n \nDacă decideți să renunțați deoarece comunicarea nu poate fi restabilită, atingeți butonul Înlăturați pompa, urmați pașii și porniți o pompă nouă. \nMonitorizați-vă cu atenție glicemia pentru  următoarele 6 ore, deoarece este posibil să existe sau nu insulină care acționează activ în corpul dumneavoastră și pe care %3$@ nu o poate afișa."
           }
         },
         "ru" : {
@@ -5545,7 +5539,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Timp de activare depășit"
+            "value" : "Timpul de activare a fost depășit"
           }
         },
         "ru" : {
@@ -5986,7 +5980,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reglare oră pompă..."
+            "value" : "Reglarea timpului pompei..."
           }
         },
         "ru" : {
@@ -6175,6 +6169,9 @@
           }
         }
       }
+    },
+    "Allow idle lapse" : {
+      "comment" : "Title for PodKeepAlive allow idle lapse toggle"
     },
     "Are you sure you want to cancel Pod setup?" : {
       "comment" : "Alert title for cancel pairing modal",
@@ -7888,7 +7885,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bluetooth este oprit"
+            "value" : "Bluetooth-ul este oprit"
           }
         },
         "ru" : {
@@ -8031,7 +8028,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bluetooth se resetează"
+            "value" : "Bluetooth-ul se resetează"
           }
         },
         "ru" : {
@@ -8895,7 +8892,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bolus în desfășurare"
+            "value" : "Bolus în derulare"
           }
         },
         "ru" : {
@@ -9199,7 +9196,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bolusare"
+            "value" : "Bolus în derulare"
           }
         },
         "ru" : {
@@ -9354,7 +9351,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bolusare cu rata bazală temporară"
+            "value" : "Bolus în derulare cu rata bazală temporară"
           }
         },
         "ru" : {
@@ -9452,6 +9449,12 @@
             "value" : "Cancel"
           }
         },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "निरस्त"
+          }
+        },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9509,7 +9512,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anulați"
+            "value" : "Renunță"
           }
         },
         "ru" : {
@@ -10118,7 +10121,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sigur"
+            "value" : "Doză confirmată"
           }
         },
         "ru" : {
@@ -10267,7 +10270,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schimbați pompa acum. Administrarea insulinei se va opri la 8 ore după expirarea pompei sau când nu mai rămâne deloc insulină."
+            "value" : "Schimbați pompa acum. Livrarea insulinei se va opri la 8 ore după expirarea pompei sau când nu mai rămâne deloc insulină."
           }
         },
         "ru" : {
@@ -10416,7 +10419,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schimbați pompa acum. Administrarea insulinei se va opri în %1$@ sau când nu mai rămâne insulină."
+            "value" : "Schimbați pompa acum. Livrarea insulinei se va opri în %1$@ sau când nu mai rămâne insulină."
           }
         },
         "ru" : {
@@ -11584,7 +11587,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Problemă comunicații"
+            "value" : "Problemă de comunicații"
           }
         },
         "ru" : {
@@ -12305,7 +12308,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notificările de confirmare vor suna pentru comenzile pe care le inițiați, cum ar fi bolus, anulare bolus, suspendare, reluare, salvare mementouri de notificare etc. Când %1$@ ajustează automat administrarea, nu se folosesc notificări de confirmare."
+            "value" : "Notificările de confirmare vor suna pentru comenzile pe care le inițiați, cum ar fi bolus, anulare bolus, suspendare, reluare, salvare mementouri de notificare etc. Când %1$@ ajustează automat livrarea, nu se folosesc notificări de confirmare."
           }
         },
         "ru" : {
@@ -12448,7 +12451,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notificările de confirmare vor suna atunci când %1$@ ajustează automat administrarea, precum și pentru comenzile pe care le inițiați."
+            "value" : "Notificările de confirmare vor suna atunci când %1$@ ajustează automat livrarea, precum și pentru comenzile pe care le inițiați."
           }
         },
         "ru" : {
@@ -12919,20 +12922,10 @@
       }
     },
     "Connected" : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conectat"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已连接"
-          }
-        }
-      }
+
+    },
+    "Connection diagnostics" : {
+      "comment" : "Title for connection diagnostics logging toggle"
     },
     "Continue" : {
       "comment" : "Action button description when deactivated\nAction button title for attach pod view\nButton title to continue\nCannula insertion button text when inserted\nPod pairing action button text when paired\nText for continue button\nText for continue button on PodSetupView\nTitle of button to continue discard",
@@ -13167,7 +13160,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eșec la analiza mesajul: %1$@"
+            "value" : "Nu s-a putut analiza mesajul: %1$@"
           }
         },
         "ru" : {
@@ -14043,7 +14036,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dezactivați pompă"
+            "value" : "Dezactivează pompă"
           }
         },
         "ru" : {
@@ -15122,30 +15115,10 @@
       }
     },
     "Disconnect" : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deconectați"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "断开连接"
-          }
-        }
-      }
+
     },
     "Disconnected for %@" : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deconectat pentru %@"
-          }
-        }
-      }
+
     },
     "Done" : {
       "comment" : "Title of done button on OmniBLESettingsView",
@@ -16329,14 +16302,7 @@
       }
     },
     "Expected offset: %@" : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Decalaj așteptat: %@"
-          }
-        }
-      }
+
     },
     "Expiration alert" : {
       "comment" : "Description for expiration alert",
@@ -17758,7 +17724,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eșec la anularea bazalei manuale"
+            "value" : "Nu s-a reușit anularea bazalei manuale"
           }
         },
         "ru" : {
@@ -17901,7 +17867,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eșec la a reda semnalele sonore de test."
+            "value" : "Nu s-au putut reda semnalele sonore de test."
           }
         },
         "ru" : {
@@ -18044,7 +18010,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eșec la citi timpul de activare."
+            "value" : "Nu s-a putut citi timpul de activare."
           }
         },
         "ru" : {
@@ -18187,7 +18153,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eșec la citi starea pompei."
+            "value" : "Nu s-a putut citi starea pompei."
           }
         },
         "ru" : {
@@ -18330,7 +18296,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eșec la citirea registrului plus de impulsuri."
+            "value" : "Nu s-a reușit citirea registrului plus de impulsuri."
           }
         },
         "ru" : {
@@ -18473,7 +18439,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eșec la citirea registrului de impulsuri."
+            "value" : "Nu s-a reușit citirea registrului de impulsuri."
           }
         },
         "ru" : {
@@ -18616,7 +18582,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eșec la a citi alertele declanșate."
+            "value" : "Nu s-au putut citi alertele declanșate."
           }
         },
         "ru" : {
@@ -18759,7 +18725,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eșec la reluarea administrării de insulină"
+            "value" : "Nu s-a reușit reluarea administrării de insulină"
           }
         },
         "ru" : {
@@ -18902,7 +18868,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eșec la setarea timpului de pe pompă"
+            "value" : "Nu s-a reușit setarea timpului de pe pompă"
           }
         },
         "ru" : {
@@ -19045,7 +19011,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eșec la suspendarea administrării de insulină"
+            "value" : "Nu s-a reușit suspendarea administrării de insulină"
           }
         },
         "ru" : {
@@ -19188,7 +19154,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eșec la actualizarea preferinței în ceea ce privește memento-ul de confirmare."
+            "value" : "Nu s-a reușit actualizarea preferinței în ceea ce privește memento-ul de confirmare."
           }
         },
         "ru" : {
@@ -19331,7 +19297,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eșec la actualizarea mementoului de expirare"
+            "value" : "Nu s-a reușit actualizarea memento-ului de expirare"
           }
         },
         "ru" : {
@@ -19474,7 +19440,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eșec la actualizarea mementoului privind rezervorul scăzut"
+            "value" : "Nu s-a reușit actualizarea memento-ului privind rezervorul scăzut"
           }
         },
         "ru" : {
@@ -19617,7 +19583,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eșec la actualizarea preferinței în ceea ce privește modul de pompă silențioasă."
+            "value" : "Nu s-a reușit actualizarea preferinței în ceea ce privește modul de pompă silențioasă."
           }
         },
         "ru" : {
@@ -19766,7 +19732,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A apărut un eveniment de eroare"
+            "value" : "A avut loc un eveniment de eroare"
           }
         },
         "ru" : {
@@ -19812,6 +19778,9 @@
           }
         }
       }
+    },
+    "Fetches pod status immediately. If disconnected, re-establishes the Bluetooth link. Does not drop an active connection." : {
+      "comment" : "Description for force reconnect button\nDescription for force reconnect button in pump settings"
     },
     "Fill a new pod with U-100 Insulin (leave blue Pod needle cap on)." : {
       "comment" : "Label text for step 1 of pair pod instructions",
@@ -19909,7 +19878,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Umpleți o pompă nouă cu insulină U-100 (nu înlăturați capacul albastru al acului de pe pompă)."
+            "value" : "Umpleți o pompă nouă cu insulină U-100  (nu înlăturați capacul albastru al acului de pe pompă)."
           }
         },
         "ru" : {
@@ -20649,7 +20618,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Memento finalizare configurare"
+            "value" : "Memento pentru finalizarea configurării"
           }
         },
         "ru" : {
@@ -20852,15 +20821,7 @@
       }
     },
     "For use with iPhone 16 or iPhone 17e when used with InPlay BLE (Atlas) DASH pods; otherwise leave disabled." : {
-      "comment" : "Hardware which benefits from Pod Keep Alive",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pentru utilizare cu iPhone 16 sau iPhone 17e atunci când este utilizat cu pompele DASH InPlay BLE (Atlas); în caz contrar, lăsați dezactivat."
-          }
-        }
-      }
+      "comment" : "Hardware which benefits from Pod Keep Alive"
     },
     "Greater than %1$@ units remaining at %2$@" : {
       "comment" : "Accessibility format string for (1: localized volume)(2: time)",
@@ -25045,6 +25006,27 @@
         }
       }
     },
+    "Just In Time" : {
+      "comment" : "Title string for PodKeepAlive.justInTime"
+    },
+    "Just In Time + Auto-Reconnect" : {
+      "comment" : "Title string for PodKeepAlive.justInTimeSystemAutoReconnect"
+    },
+    "Just In Time + Reconnect Reset" : {
+      "comment" : "Title string for PodKeepAlive.justInTimeReconnectReset"
+    },
+    "Just In Time + Reconnect Reset V2" : {
+      "comment" : "Title string for PodKeepAlive.justInTimeReconnectResetV2"
+    },
+    "Just In Time + Reconnect Reset V3" : {
+      "comment" : "Title string for PodKeepAlive.justInTimeReconnectResetV3"
+    },
+    "Just-in-time keep alive with minimal pings timed to cover the next loop cycle. Uses a silent tune while backgrounded (same caveats as Silent Tune). On iOS 17 and later, also enables system-managed Bluetooth auto-reconnect after disconnects. On earlier iOS versions, behaves like Just In Time." : {
+      "comment" : "Description for PodKeepAlive.justInTimeSystemAutoReconnect"
+    },
+    "Just-in-time keep alive with minimal pings timed to cover the next loop cycle. Uses a silent tune while backgrounded (same caveats as Silent Tune). On iOS 17 and later, enables system auto-reconnect and resets stuck reconnect attempts if the pod does not come back. On earlier iOS versions, auto-reconnect is unavailable but reconnect reset still applies." : {
+      "comment" : "Description for PodKeepAlive.justInTimeReconnectReset"
+    },
     "Keep Waiting" : {
       "comment" : "Button title to return to prior screen",
       "localizations" : {
@@ -25189,14 +25171,7 @@
       }
     },
     "Last connection: %@" : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ultima conexiune: %@"
-          }
-        }
-      }
+
     },
     "Last Status" : {
       "comment" : "description label for last status date pod details row",
@@ -25592,7 +25567,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Numărul lot"
+            "value" : "Numărul lotului"
           }
         },
         "ru" : {
@@ -26332,7 +26307,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Asigurați-vă că iPhone este în apropierea pompei active"
+            "value" : "Asigurați-vă că iPhone-ul este în apropierea pompei active"
           }
         },
         "ru" : {
@@ -28699,14 +28674,7 @@
       }
     },
     "No %@RileyLinks found. They will appear here when discovered." : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nu s-au găsit dispozitive %@RileyLink. Acestea vor apărea aici atunci când vor fi descoperite."
-          }
-        }
-      }
+
     },
     "No alerts" : {
       "comment" : "Pod alert state when no alerts are active",
@@ -30855,7 +30823,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Date insuficiente"
+            "value" : "Nu sunt suficiente date"
           }
         },
         "ru" : {
@@ -31141,7 +31109,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setări notificări"
+            "value" : "Setări de notificare"
           }
         },
         "ru" : {
@@ -32619,7 +32587,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Asociați o pompă"
+            "value" : "Asociază o pompă"
           }
         },
         "ru" : {
@@ -32768,7 +32736,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Asociați o pompă"
+            "value" : "Asociază o pompă"
           }
         },
         "ru" : {
@@ -35366,7 +35334,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vă rugăm să activați permisiunile Bluetooth pentru această aplicație în setările de sistem"
+            "value" : "Vă rugăm să activați permisiunile bluetooth pentru această aplicație în setările de sistem"
           }
         },
         "ru" : {
@@ -35801,7 +35769,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vă rugăm să repoziționați iPhone mai departe de pompă"
+            "value" : "Vă rugăm să repoziționați iPhone-ul mai departe de pompă"
           }
         },
         "ru" : {
@@ -35944,7 +35912,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vă rugăm să repoziționați iPhone mai aproape de pompă"
+            "value" : "Vă rugăm să repoziționați iPhone-ul mai aproape de pompă"
           }
         },
         "ru" : {
@@ -39369,59 +39337,22 @@
       }
     },
     "Pod Keep Alive" : {
-      "comment" : "Title for the pod keep alive row and page",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menținere în viață a pompei"
-          }
-        }
-      }
+      "comment" : "Title for the pod keep alive row and page"
     },
     "Pod keep alive disabled. Pod disconnects 3 minutes after last message exchange (nominal behavior)." : {
-      "comment" : "Description for PodKeepAlive.disabled",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menținerea în viață a pompei este dezactivată. Pompa se deconectează la 3 minute după ultimul schimb de mesaje (comportament nominal)."
-          }
-        }
-      }
+      "comment" : "Description for PodKeepAlive.disabled"
     },
     "Pod keep alive enabled when app is in the foreground with phone unlocked. Additional pod status request issued after 2 minutes, 40 seconds." : {
-      "comment" : "Description for PodKeepAlive.whenOpen",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Funcția menținere în viață a pompei este activată atunci când aplicația este în prim-plan și telefonul este deblocat. O solicitare suplimentară de stare a pompei este emisă după 2 minute și 40 de secunde."
-          }
-        }
-      }
+      "comment" : "Description for PodKeepAlive.whenOpen"
     },
     "Pod keep alive enabled. Additional pod status request issued after 2 minutes, 40 seconds.\n\nAttempt to keep pod connected even when phone is locked by using a silent tune playing in the background. The silent tune may be interrupted by other apps. If silent tune is interrupted, pod keep alive stops working. The silent tune consumes extra iPhone battery." : {
-      "comment" : "Description for PodKeepAlive.silentTune",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menținerea în viață a pompei este activată. Solicitare suplimentară de stare a pompei este emisă după 2 minute și 40 de secunde.\n\nÎncercați să mențineți pompa conectată chiar și atunci când telefonul este blocat printr-o melodie silențioasă care se redă în fundal. Melodia silențioasă poate fi întreruptă de alte aplicații. Dacă melodia silențioasă este întreruptă, funcția de menținere în viață a pompei nu mai funcționează. Melodia silențioasă consumă suplimentar din bateria telefonului."
-          }
-        }
-      }
+      "comment" : "Description for PodKeepAlive.silentTune"
     },
     "Pod keep alive enabled. Additional pod status request issued after 2 minutes.\n\nRequires a RileyLink-compatible device within Bluetooth range. Allows pod keep alive messages when app is in background. This method uses less iPhone battery and slightly more DASH battery than the Silent Tune method. The RileyLink-compatible device must be selected and be connected." : {
-      "comment" : "Description for PodKeepAlive.rileyLink",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menținerea în viață a pompei este activată. Solicitare suplimentară de stare a pompei emisă după 2 minute.\n\nNecesită un dispozitiv compatibil RileyLink aflat în raza de acoperire Bluetooth. Permite menținerea mesajelor de pe dispozitiv atunci când aplicația este în fundal. Această metodă utilizează mai puțină baterie pentru iPhone și puțin mai multă baterie DASH decât metoda melodie silențioasă. Dispozitivul compatibil RileyLink trebuie selectat și conectat."
-          }
-        }
-      }
+      "comment" : "Description for PodKeepAlive.rileyLink"
+    },
+    "Pod keep alive with minimal pings timed to cover the next loop cycle. Uses a silent tune while backgrounded (same caveats as Silent Tune). Typically one status request per loop cycle instead of on every keep-alive window." : {
+      "comment" : "Description for PodKeepAlive.justInTime"
     },
     "Pod not connected" : {
       "comment" : "Error message shown when the pod is not connected.",
@@ -40688,7 +40619,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Memento pompă suspendată"
+            "value" : "Memento pentru pompa suspendată"
           }
         },
         "ru" : {
@@ -41851,7 +41782,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se amorsează. Vă rugăm să așteptați."
+            "value" : "Pregătire în curs. Vă rugăm să așteptați."
           }
         },
         "ru" : {
@@ -42000,7 +41931,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se amorsează..."
+            "value" : "Pregătire în curs..."
           }
         },
         "ru" : {
@@ -44237,20 +44168,10 @@
       }
     },
     "Reconnecting..." : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reconectare..."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在重连..."
-          }
-        }
-      }
+
+    },
+    "Records BLE reconnect and loop events to a shareable log. Uses minimal storage; rotates daily." : {
+      "comment" : "Description for connection diagnostics logging toggle"
     },
     "Ref: " : {
       "comment" : "PDM Ref string line",
@@ -44388,6 +44309,9 @@
           }
         }
       }
+    },
+    "Refresh pod comms" : {
+      "comment" : "Button to manually refresh the pod Bluetooth connection"
     },
     "Refresh Pump Manager Details" : {
       "comment" : "button title to refresh pump manager details",
@@ -45206,7 +45130,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminați pompa"
+            "value" : "Elimină pompa"
           }
         },
         "ru" : {
@@ -46529,7 +46453,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reîncercați"
+            "value" : "Reîncearcă"
           }
         },
         "ru" : {
@@ -46577,25 +46501,16 @@
       }
     },
     "RileyLink" : {
-      "comment" : "Title string for PodKeepAlive.rileyLink",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "RileyLink"
-          }
-        }
-      }
+      "comment" : "Title string for PodKeepAlive.rileyLink"
     },
     "RSSI: %lld dBm" : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "RSSI: %lld dBm"
-          }
-        }
-      }
+
+    },
+    "Same as Just In Time + Reconnect Reset, plus reconnect stabilization: waits after a successful pod exchange or fresh connect before retrying, backs off during connect flapping, briefly waits while Bluetooth is connecting before failing a command, always fetches pod status after reconnect, and rate-limits manual refresh during an active reconnect cycle." : {
+      "comment" : "Description for PodKeepAlive.justInTimeReconnectResetV2"
+    },
+    "Same as Reconnect Reset V2, plus connect bootstrap hardening: waits after a flaky connect before the first status fetch, retries bootstrap more patiently, escalates to a deep BLE stack reset when link reset fails, and bypasses reconnect cooldown during a real outage." : {
+      "comment" : "Description for PodKeepAlive.justInTimeReconnectResetV3"
     },
     "Save" : {
       "comment" : "button title for saving confidence reminder\nbutton title for saving low reservoir reminder\nbutton title for saving scheduled reminder\nbutton title for saving silence pod preference",
@@ -46687,7 +46602,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvați"
+            "value" : "Salvează"
           }
         },
         "ru" : {
@@ -47468,14 +47383,7 @@
       }
     },
     "Selected Device" : {
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispozitiv selectat"
-          }
-        }
-      }
+
     },
     "Sequence Number" : {
       "comment" : "description label for sequence number pod details row",
@@ -48054,6 +47962,9 @@
           }
         }
       }
+    },
+    "Share connection log" : {
+      "comment" : "Button to share OmniBLE connection diagnostics log\nButton to share connection diagnostics log"
     },
     "Shutdown imminent" : {
       "comment" : "Description for shutdown imminent alert",
@@ -49088,15 +48999,7 @@
       }
     },
     "Silent Tune" : {
-      "comment" : "Title string for PodKeepAlive.silentTune",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Melodie silențioasă"
-          }
-        }
-      }
+      "comment" : "Title string for PodKeepAlive.silentTune"
     },
     "Skip Omnipod Onboarding?" : {
       "localizations" : {
@@ -50063,7 +49966,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suspendați administrarea"
+            "value" : "Suspendă administrarea"
           }
         },
         "ru" : {
@@ -52312,7 +52215,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bazala temporară este în desfășurare"
+            "value" : "Bazala temporară este în curs de rulare"
           }
         },
         "ru" : {
@@ -54136,6 +54039,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "שעה"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "समय"
           }
         },
         "hu" : {
@@ -58748,26 +58657,13 @@
       }
     },
     "When enabled and pod is within range, additional pod status requests are issued to minimize pod Bluetooth disconnects." : {
-      "comment" : "Summary of the Pod Keep Alive concept",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Când este activat și pompa se află în raza de acțiune, sunt emise solicitări suplimentare de stare a pompei pentru a minimiza deconectările Bluetooth ale pompei."
-          }
-        }
-      }
+      "comment" : "Summary of the Pod Keep Alive concept"
+    },
+    "When enabled, the pod may disconnect during long idle periods instead of sending a keep-alive ping." : {
+      "comment" : "Description for PodKeepAlive allow idle lapse toggle"
     },
     "When Open" : {
-      "comment" : "Title string for PodKeepAlive.whenOpen",
-      "localizations" : {
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Când este deschis"
-          }
-        }
-      }
+      "comment" : "Title string for PodKeepAlive.whenOpen"
     },
     "Yes" : {
       "comment" : "Button label for user to answer cannula was properly inserted",
@@ -59437,7 +59333,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Veți fi notificat când cantitatea de insulină din pompă atinge un nivel selectat. \n \nDerulați pentru a seta numărul de unități (1 până la 50) la care doriți să fiți notificat."
+            "value" : "Veți fi notificat(ă) când cantitatea de insulină din pompă atinge un nivel selectat. \n \nDerulați pentru a seta numărul de unități (1 până la 50) la care doriți să fiți notificat(ă)."
           }
         },
         "ru" : {
@@ -59723,7 +59619,7 @@
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Veți începe acum procesul de configurare a mementourilor, umplerea pompei cu insulină, asocierea cu dispozitivul dumneavoastră și amplasarea acestuia pe corp."
+            "value" : "Veți începe acum procesul de configurare a memento-urilor, umplerea pompei cu insulină, asocierea cu dispozitivul dumneavoastră și amplasarea acestuia pe corp."
           }
         },
         "ru" : {

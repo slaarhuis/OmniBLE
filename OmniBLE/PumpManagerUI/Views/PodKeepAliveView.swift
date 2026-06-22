@@ -15,23 +15,35 @@ struct PodKeepAliveView: View {
     @ObservedObject var viewModel: PodKeepAliveViewModel = PodKeepAliveViewModel()
 
     @State private var forceRefresh = false
+    @State private var shareConnectionLog = false
 
     @ObservedObject var bleManager = BLEManager.shared
 
     private var title: String
     private var initialValue: PodKeepAlive
     @State private var preference: PodKeepAlive
+    private var forceReconnect: (() -> Void)?
+    @Binding private var forceReconnectInProgress: Bool
 
-    init(title: String, initialValue: PodKeepAlive, onChange: @escaping (_ selectedValue: PodKeepAlive) -> Void) {
+    init(
+        title: String,
+        initialValue: PodKeepAlive,
+        onChange: @escaping (_ selectedValue: PodKeepAlive) -> Void,
+        forceReconnect: (() -> Void)? = nil,
+        forceReconnectInProgress: Binding<Bool> = .constant(false)
+    ) {
         self.title = title
         self.initialValue = initialValue
         self._preference = State(initialValue: initialValue)
+        self.forceReconnect = forceReconnect
+        self._forceReconnectInProgress = forceReconnectInProgress
         savedOnChange = onChange
     }
 
     var body: some View {
         List {
             refreshTypeSection
+            connectionDiagnosticsSection
 
             if viewModel.podKeepAlive.isBluetooth {
                 selectedDeviceSection
@@ -40,6 +52,9 @@ struct PodKeepAliveView: View {
         }
         .onAppear {
             self.forceRefresh.toggle()
+        }
+        .sheet(isPresented: $shareConnectionLog) {
+            ActivityView(isPresented: $shareConnectionLog, activityItems: viewModel.connectionLogURLs())
         }
         .insetGroupedListStyle()
         .navigationBarTitle(Text(title), displayMode: .automatic)
@@ -73,6 +88,47 @@ struct PodKeepAliveView: View {
                 Text(viewModel.podKeepAlive.description)
                     .font(.footnote)
                     .foregroundColor(.secondary)
+            }
+
+            if viewModel.podKeepAlive.supportsAllowIdleLapse {
+                Toggle(isOn: $viewModel.allowIdleLapse) {
+                    Text("Allow idle lapse", comment: "Title for PodKeepAlive allow idle lapse toggle")
+                }
+                Text("When enabled, the pod may disconnect during long idle periods instead of sending a keep-alive ping.", comment: "Description for PodKeepAlive allow idle lapse toggle")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
+        }
+    }
+
+    private var connectionDiagnosticsSection: some View {
+        Section {
+            if let forceReconnect {
+                Button(action: forceReconnect) {
+                    HStack {
+                        if forceReconnectInProgress {
+                            ProgressView()
+                        }
+                        Text("Refresh pod comms", comment: "Button to manually refresh the pod Bluetooth connection")
+                    }
+                }
+                .disabled(forceReconnectInProgress)
+                Text("Fetches pod status immediately. If disconnected, re-establishes the Bluetooth link. Does not drop an active connection.", comment: "Description for force reconnect button")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
+
+            Toggle(isOn: $viewModel.connectionDiagnosticsEnabled) {
+                Text("Connection diagnostics", comment: "Title for connection diagnostics logging toggle")
+            }
+            Text("Records BLE reconnect and loop events to a shareable log. Uses minimal storage; rotates daily.", comment: "Description for connection diagnostics logging toggle")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+
+            if viewModel.connectionDiagnosticsEnabled {
+                Button(action: { shareConnectionLog = true }) {
+                    Text("Share connection log", comment: "Button to share connection diagnostics log")
+                }
             }
         }
     }
@@ -169,18 +225,35 @@ fileprivate var savedOnChange: ((_ selectedValue: PodKeepAlive) -> Void)?
 
 class PodKeepAliveViewModel: ObservableObject {
     @Published var podKeepAlive: PodKeepAlive
+    @Published var allowIdleLapse: Bool
+    @Published var connectionDiagnosticsEnabled: Bool
 
     private var storage = Storage.shared
     private var cancellables = Set<AnyCancellable>()
+    private var syncingDiagnosticsFromMode = false
 
     private var isInitialSetup = true // Tracks whether the value is being set initially
 
     init() {
         podKeepAlive = storage.podKeepAlive.value
+        allowIdleLapse = storage.allowIdleLapse.value
+        connectionDiagnosticsEnabled = ConnectionDiagnosticsLogger.isEnabled
         setupBindings()
     }
 
+    func connectionLogURLs() -> [URL] {
+        ConnectionDiagnosticsLogger.logFileURLs()
+    }
+
     private func setupBindings() {
+        $connectionDiagnosticsEnabled
+            .dropFirst()
+            .sink { newValue in
+                guard !self.syncingDiagnosticsFromMode else { return }
+                ConnectionDiagnosticsLogger.isEnabled = newValue
+            }
+            .store(in: &cancellables)
+
         $podKeepAlive
             .dropFirst() // Ignore the initial emission during setup
             .sink { [weak self] newValue in
@@ -192,9 +265,32 @@ class PodKeepAliveViewModel: ObservableObject {
                 savedOnChange?(newValue) // Ugh
             }
             .store(in: &cancellables)
+
+        $allowIdleLapse
+            .dropFirst()
+            .sink { [weak self] newValue in
+                guard let self = self else { return }
+                self.storage.allowIdleLapse.value = newValue
+                if self.storage.podKeepAlive.value.usesJustInTimePolicy {
+                    reschedulePodKeepAlive()
+                }
+            }
+            .store(in: &cancellables)
     }
 
     private func handlePodKeepAliveChange(oldValue: PodKeepAlive, newValue: PodKeepAlive) {
+        ConnectionDiagnosticsLogger.shared.log(
+            layer: "omnible_keepalive",
+            event: "mode_change",
+            fields: ["oldMode": oldValue.title, "newMode": newValue.title]
+        )
+
+        if !ConnectionDiagnosticsLogger.hasExplicitUserPreference {
+            syncingDiagnosticsFromMode = true
+            connectionDiagnosticsEnabled = newValue.usesJustInTimePolicy
+            syncingDiagnosticsFromMode = false
+        }
+
         let lastUpdateTime = storage.lastUpdateTime.value
         let refreshTimerInterval = storage.refreshTimerInterval.value
         let refreshTimeTarget = lastUpdateTime + refreshTimerInterval
@@ -204,6 +300,9 @@ class PodKeepAliveViewModel: ObservableObject {
         }
 
         switch newValue {
+        case .justInTime, .justInTimeSystemAutoReconnect, .justInTimeReconnectReset, .justInTimeReconnectResetV2, .justInTimeReconnectResetV3:
+            reschedulePodKeepAlive()
+
         case .silentTune, .whenOpen:
             /// Setup a refreshTimer to try to prevent a possible pod disconnect
             /// pod disconnect if no pod comms are done in the remaining window.
@@ -221,7 +320,7 @@ class PodKeepAliveViewModel: ObservableObject {
             break
         }
 
-        if oldValue == .silentTune || newValue == .disabled {
+        if newValue == .disabled || (oldValue.usesSilentTuneBackground && !newValue.usesSilentTuneBackground) {
             print("handlePodKeepAliveChange: stopping background task")
             BackgroundTask.shared.stopBackgroundTask()
         }
@@ -236,6 +335,11 @@ enum PodKeepAlive: Int, CaseIterable, Codable {
     case whenOpen
     case silentTune
     case rileyLink
+    case justInTime
+    case justInTimeSystemAutoReconnect
+    case justInTimeReconnectReset
+    case justInTimeReconnectResetV2
+    case justInTimeReconnectResetV3
 
     var title: String {
         switch self {
@@ -247,6 +351,16 @@ enum PodKeepAlive: Int, CaseIterable, Codable {
             return LocalizedString("Silent Tune", comment: "Title string for PodKeepAlive.silentTune")
         case .rileyLink:
             return LocalizedString("RileyLink", comment: "Title string for PodKeepAlive.rileyLink")
+        case .justInTime:
+            return LocalizedString("Just In Time", comment: "Title string for PodKeepAlive.justInTime")
+        case .justInTimeSystemAutoReconnect:
+            return LocalizedString("Just In Time + Auto-Reconnect", comment: "Title string for PodKeepAlive.justInTimeSystemAutoReconnect")
+        case .justInTimeReconnectReset:
+            return LocalizedString("Just In Time + Reconnect Reset", comment: "Title string for PodKeepAlive.justInTimeReconnectReset")
+        case .justInTimeReconnectResetV2:
+            return LocalizedString("Just In Time + Reconnect Reset V2", comment: "Title string for PodKeepAlive.justInTimeReconnectResetV2")
+        case .justInTimeReconnectResetV3:
+            return LocalizedString("Just In Time + Reconnect Reset V3", comment: "Title string for PodKeepAlive.justInTimeReconnectResetV3")
         }
     }
 
@@ -260,7 +374,86 @@ enum PodKeepAlive: Int, CaseIterable, Codable {
             return LocalizedString("Pod keep alive enabled. Additional pod status request issued after 2 minutes, 40 seconds.\n\nAttempt to keep pod connected even when phone is locked by using a silent tune playing in the background. The silent tune may be interrupted by other apps. If silent tune is interrupted, pod keep alive stops working. The silent tune consumes extra iPhone battery.", comment: "Description for PodKeepAlive.silentTune")
         case .rileyLink:
             return LocalizedString("Pod keep alive enabled. Additional pod status request issued after 2 minutes.\n\nRequires a RileyLink-compatible device within Bluetooth range. Allows pod keep alive messages when app is in background. This method uses less iPhone battery and slightly more DASH battery than the Silent Tune method. The RileyLink-compatible device must be selected and be connected.", comment: "Description for PodKeepAlive.rileyLink")
+        case .justInTime:
+            return LocalizedString("Pod keep alive with minimal pings timed to cover the next loop cycle. Uses a silent tune while backgrounded (same caveats as Silent Tune). Typically one status request per loop cycle instead of on every keep-alive window.", comment: "Description for PodKeepAlive.justInTime")
+        case .justInTimeSystemAutoReconnect:
+            return LocalizedString("Just-in-time keep alive with minimal pings timed to cover the next loop cycle. Uses a silent tune while backgrounded (same caveats as Silent Tune). On iOS 17 and later, also enables system-managed Bluetooth auto-reconnect after disconnects. On earlier iOS versions, behaves like Just In Time.", comment: "Description for PodKeepAlive.justInTimeSystemAutoReconnect")
+        case .justInTimeReconnectReset:
+            return LocalizedString("Just-in-time keep alive with minimal pings timed to cover the next loop cycle. Uses a silent tune while backgrounded (same caveats as Silent Tune). On iOS 17 and later, enables system auto-reconnect and resets stuck reconnect attempts if the pod does not come back. On earlier iOS versions, auto-reconnect is unavailable but reconnect reset still applies.", comment: "Description for PodKeepAlive.justInTimeReconnectReset")
+        case .justInTimeReconnectResetV2:
+            return LocalizedString("Same as Just In Time + Reconnect Reset, plus reconnect stabilization: waits after a successful pod exchange or fresh connect before retrying, backs off during connect flapping, briefly waits while Bluetooth is connecting before failing a command, always fetches pod status after reconnect, and rate-limits manual refresh during an active reconnect cycle.", comment: "Description for PodKeepAlive.justInTimeReconnectResetV2")
+        case .justInTimeReconnectResetV3:
+            return LocalizedString("Same as Reconnect Reset V2, plus connect bootstrap hardening: waits after a flaky connect before the first status fetch, retries bootstrap more patiently, escalates to a deep BLE stack reset when link reset fails, and bypasses reconnect cooldown during a real outage.", comment: "Description for PodKeepAlive.justInTimeReconnectResetV3")
         }
+    }
+
+    var usesJustInTimePolicy: Bool {
+        switch self {
+        case .justInTime, .justInTimeSystemAutoReconnect, .justInTimeReconnectReset, .justInTimeReconnectResetV2, .justInTimeReconnectResetV3:
+            return true
+        case .disabled, .whenOpen, .silentTune, .rileyLink:
+            return false
+        }
+    }
+
+    var usesSystemAutoReconnect: Bool {
+        switch self {
+        case .justInTimeSystemAutoReconnect, .justInTimeReconnectReset, .justInTimeReconnectResetV2, .justInTimeReconnectResetV3:
+            return true
+        case .disabled, .whenOpen, .silentTune, .rileyLink, .justInTime:
+            return false
+        }
+    }
+
+    var usesReconnectWatchdog: Bool {
+        switch self {
+        case .justInTimeReconnectReset, .justInTimeReconnectResetV2, .justInTimeReconnectResetV3:
+            return true
+        case .disabled, .whenOpen, .silentTune, .rileyLink, .justInTime, .justInTimeSystemAutoReconnect:
+            return false
+        }
+    }
+
+    /// Reconnect storm mitigation (grace period, connect cooldown, churn backoff).
+    var usesReconnectStabilizationV2: Bool {
+        self == .justInTimeReconnectResetV2
+    }
+
+    /// V3-only connect bootstrap hardening (post-connecting settle, longer bootstrap retries).
+    var usesConnectBootstrapHardeningV3: Bool {
+        self == .justInTimeReconnectResetV3
+    }
+
+    /// Shared V2+V3 reconnect stabilization (grace, cooldown, connecting wait, escalation, bootstrap base).
+    var usesReconnectStabilization: Bool {
+        usesReconnectStabilizationV2 || usesConnectBootstrapHardeningV3
+    }
+
+    /// Always run a post-connect status fetch to re-establish the pod message session.
+    var alwaysFetchStatusOnConnect: Bool {
+        usesReconnectStabilization
+    }
+
+    var supportsAllowIdleLapse: Bool {
+        usesJustInTimePolicy
+    }
+
+    var usesSilentTuneBackground: Bool {
+        switch self {
+        case .silentTune, .justInTime, .justInTimeSystemAutoReconnect, .justInTimeReconnectReset, .justInTimeReconnectResetV2, .justInTimeReconnectResetV3:
+            return true
+        case .disabled, .whenOpen, .rileyLink:
+            return false
+        }
+    }
+
+    /// Default JIT mode for InPlay auto-enable during pairing.
+    /// Reconnect Reset is intentionally excluded until field validation (Addendum A §8).
+    static var defaultJustInTimeMode: PodKeepAlive {
+        if #available(iOS 17.0, *) {
+            return .justInTimeSystemAutoReconnect
+        }
+        return .justInTime
     }
 
     /// Indicates if the device type uses Bluetooth
@@ -268,7 +461,7 @@ enum PodKeepAlive: Int, CaseIterable, Codable {
         switch self {
         case .rileyLink:
             return true
-        case .disabled, .whenOpen, .silentTune:
+        case .disabled, .whenOpen, .silentTune, .justInTime, .justInTimeSystemAutoReconnect, .justInTimeReconnectReset, .justInTimeReconnectResetV2, .justInTimeReconnectResetV3:
             return false
         }
     }
@@ -302,7 +495,7 @@ enum PodKeepAlive: Int, CaseIterable, Codable {
             }
             return false
 
-        case .disabled, .whenOpen, .silentTune:
+        case .disabled, .whenOpen, .silentTune, .justInTime, .justInTimeSystemAutoReconnect, .justInTimeReconnectReset, .justInTimeReconnectResetV2, .justInTimeReconnectResetV3:
             return false
         }
     }
@@ -313,6 +506,7 @@ class Storage {
     var bgUpdateDelay = StorageValue<Int>(key: "bgUpdateDelay", defaultValue: 10)
     var lastUpdateTime = StorageValue<Date>(key: "lastUpdateTime", defaultValue: .distantPast)
     var podKeepAlive = StorageValue<PodKeepAlive>(key: "podKeepAlive", defaultValue: .disabled)
+    var allowIdleLapse = StorageValue<Bool>(key: "podKeepAliveAllowIdleLapse", defaultValue: false)
     var selectedBLEDevice = StorageValue<BLEDevice?>(key: "selectedBLEDevice", defaultValue: nil)
     var sensorScheduleOffset = StorageValue<Double?>(key: "sensorScheduleOffset", defaultValue: nil)
     var inBackground = StorageValue<Bool>(key: "inBackground", defaultValue: false)
@@ -379,7 +573,12 @@ class BackgroundTask {
 
     func startBackgroundTask(hasPod: Bool) {
         Storage.shared.inBackground.value = true
-        if hasPod && Storage.shared.podKeepAlive.value == .silentTune {
+        ConnectionDiagnosticsLogger.shared.log(
+            layer: "omnible_keepalive",
+            event: "background_tune",
+            fields: ["action": "start"]
+        )
+        if hasPod && Storage.shared.podKeepAlive.value.usesSilentTuneBackground {
             NotificationCenter.default.addObserver(self, selector: #selector(interruptedAudio), name: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance())
             playAudio()
         }
@@ -387,18 +586,28 @@ class BackgroundTask {
 
     func stopBackgroundTask() {
         Storage.shared.inBackground.value = false
+        ConnectionDiagnosticsLogger.shared.log(
+            layer: "omnible_keepalive",
+            event: "background_tune",
+            fields: ["action": "stop"]
+        )
         NotificationCenter.default.removeObserver(self, name: AVAudioSession.interruptionNotification, object: nil)
         player.stop()
     }
 
     @objc fileprivate func interruptedAudio(_ notification: Notification) {
         if notification.name == AVAudioSession.interruptionNotification, notification.userInfo != nil,
-           Storage.shared.podKeepAlive.value == .silentTune
+           Storage.shared.podKeepAlive.value.usesSilentTuneBackground
         {
             let info = notification.userInfo!
             var intValue = 0
             (info[AVAudioSessionInterruptionTypeKey]! as AnyObject).getValue(&intValue)
             if intValue == 1 {
+                ConnectionDiagnosticsLogger.shared.log(
+                    layer: "omnible_keepalive",
+                    event: "background_tune",
+                    fields: ["action": "interrupted"]
+                )
                 playAudio()
             }
         }
@@ -492,7 +701,7 @@ class BLEManager: NSObject, ObservableObject {
             case .rileyLink:
                 activeDevice = RileyLinkHeartbeatBluetoothDevice(address: device.id.uuidString, name: device.name, bluetoothDeviceDelegate: self)
                 activeDevice?.connect()
-            case .silentTune, .whenOpen, .disabled:
+            case .silentTune, .whenOpen, .justInTime, .justInTimeSystemAutoReconnect, .justInTimeReconnectReset, .justInTimeReconnectResetV2, .justInTimeReconnectResetV3, .disabled:
                 return
             }
         } else {
@@ -1181,11 +1390,13 @@ struct BLEDevice: Identifiable, Codable, Equatable {
 
 
 fileprivate var refreshFunc: (() -> Void)? = nil
+fileprivate var connectBootstrapFetchFunc: (() -> Void)? = nil
 
-func podKeepAliveSetup(refresh: @escaping () -> Void) {
+func podKeepAliveSetup(refresh: @escaping () -> Void, connectBootstrapFetch: @escaping () -> Void) {
 
     Storage.shared.inBackground.value = false // reset to be sure
     refreshFunc = refresh /// stash the refresh function
+    connectBootstrapFetchFunc = connectBootstrapFetch
 
     let podKeepAlive = Storage.shared.podKeepAlive.value
 
@@ -1193,7 +1404,7 @@ func podKeepAliveSetup(refresh: @escaping () -> Void) {
     /// such as when first selecting OmniBLE pump type, right after pairing
     /// and pod type is known, or any app restart issues.
     switch podKeepAlive {
-    case .silentTune:
+    case .silentTune, .justInTime, .justInTimeSystemAutoReconnect, .justInTimeReconnectReset, .justInTimeReconnectResetV2, .justInTimeReconnectResetV3:
         /// Shouldn't need to start the silent tune now as we should be in foreground
         /// BackgroundTask.shared.startBackgroundTask()
         break
@@ -1228,8 +1439,24 @@ func setup_refreshTimer(when: TimeInterval) {
     // after refreshTimerInterval seconds has past since the last response,
     refreshTimer?.invalidate()
     refreshTimer = Timer(timeInterval: when, repeats: false) { _ in
+        let now = Date()
+        let lastExchange = Storage.shared.lastUpdateTime.value
+        if Storage.shared.podKeepAlive.value.usesJustInTimePolicy,
+           PodKeepAlivePolicy.shouldSkipKeepAlivePing(lastExchange: lastExchange, now: now)
+        {
+            ConnectionDiagnosticsLogger.shared.log(
+                layer: "omnible_keepalive",
+                event: "ping_skipped",
+                fields: ["reason": "idle_timeout"]
+            )
+            return
+        }
+        ConnectionDiagnosticsLogger.shared.log(
+            layer: "omnible_keepalive",
+            event: "ping_sent",
+            fields: ["reason": "refresh_timer"]
+        )
         if let refresh = refreshFunc {
-            print("@@@ refreshTimer expired, doing refresh at \(timeStr(Date()))")
             refresh()
         }
     }
@@ -1244,11 +1471,116 @@ func setup_refreshTimer(when: TimeInterval) {
 /// Updates saved lastUpdateTime value and acts as a front end to  refreshTimer()
 func gotPodResponse() {
     let now = Date()
+    let previous = Storage.shared.lastUpdateTime.value
+    let ageSec = previous == .distantPast ? 0 : now.timeIntervalSince(previous)
     Storage.shared.lastUpdateTime.value = now
+    ConnectionDiagnosticsLogger.shared.log(
+        layer: "omnible_keepalive",
+        event: "last_exchange_update",
+        fields: ["ageSec": ageSec]
+    )
+    schedulePodKeepAliveAfterResponse(at: now)
+}
 
+func reschedulePodKeepAlive() {
+    let lastExchange = Storage.shared.lastUpdateTime.value
+    if lastExchange == .distantPast {
+        schedulePodKeepAliveAfterResponse(at: Date(), lastExchange: Date())
+        return
+    }
+    schedulePodKeepAliveAfterResponse(at: Date(), lastExchange: lastExchange)
+}
+
+/// After BLE connect, arm keep-alive scheduling and fetch status when the last exchange is missing or stale.
+func bootstrapPodKeepAliveOnConnect(podUUID: String?) {
     let podKeepAlive = Storage.shared.podKeepAlive.value
+    let lastExchange = Storage.shared.lastUpdateTime.value
+    let now = Date()
+    let exchangeAgeSec: Double
+    if lastExchange == .distantPast {
+        exchangeAgeSec = -1
+    } else {
+        exchangeAgeSec = now.timeIntervalSince(lastExchange)
+    }
+
+    let staleThreshold = PodKeepAlivePolicy.podIdleTimeout - PodKeepAlivePolicy.guardInterval
+    let needsStatusFetch = podKeepAlive.alwaysFetchStatusOnConnect
+        || lastExchange == .distantPast
+        || exchangeAgeSec >= staleThreshold
+
+    ConnectionDiagnosticsLogger.shared.log(
+        layer: "omnible_keepalive",
+        event: "connect_bootstrap",
+        podUUID: podUUID,
+        fields: [
+            "needsStatusFetch": needsStatusFetch,
+            "exchangeAgeSec": exchangeAgeSec,
+            "mode": podKeepAlive.title
+        ]
+    )
+
+    if podKeepAlive.usesJustInTimePolicy {
+        reschedulePodKeepAlive()
+    } else if podKeepAlive == .silentTune || podKeepAlive == .whenOpen, needsStatusFetch {
+        setup_refreshTimer(when: 1)
+    }
+
+    guard needsStatusFetch else { return }
+
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+        connectBootstrapFetchFunc?()
+    }
+}
+
+func setPodKeepAliveForceContinuous(_ force: Bool) {
+    PodKeepAliveScheduler.forceContinuousKeepAlive = force
+    if Storage.shared.podKeepAlive.value.usesJustInTimePolicy {
+        reschedulePodKeepAlive()
+    }
+}
+
+private func schedulePodKeepAliveAfterResponse(at now: Date, lastExchange: Date? = nil) {
+    let exchange = lastExchange ?? now
+    let podKeepAlive = Storage.shared.podKeepAlive.value
+
     if podKeepAlive == .disabled || podKeepAlive == .rileyLink {
         refreshTimer?.invalidate()
+        return
+    }
+
+    if podKeepAlive.usesJustInTimePolicy {
+        if let interval = PodKeepAlivePolicy.keepAliveTimerInterval(
+            lastExchange: exchange,
+            allowIdleLapse: Storage.shared.allowIdleLapse.value,
+            now: now
+        ) {
+            let decision = PodKeepAlivePolicy.decide(
+                lastExchange: exchange,
+                nextAnticipatedNeed: PodKeepAliveScheduler.nextAnticipatedNeed(from: exchange),
+                allowIdleLapse: Storage.shared.allowIdleLapse.value,
+                forceContinuous: PodKeepAliveScheduler.forceContinuousKeepAlive,
+                now: now
+            )
+            let decisionName: String
+            switch decision {
+            case .ping: decisionName = "ping"
+            case .lapse: decisionName = "lapse"
+            case .none: decisionName = "none"
+            }
+            ConnectionDiagnosticsLogger.shared.log(
+                layer: "omnible_keepalive",
+                event: "timer_scheduled",
+                fields: ["intervalSec": interval, "decision": decisionName]
+            )
+            setup_refreshTimer(when: interval)
+        } else {
+            ConnectionDiagnosticsLogger.shared.log(
+                layer: "omnible_keepalive",
+                event: "timer_scheduled",
+                fields: ["decision": "none"]
+            )
+            refreshTimer?.invalidate()
+        }
         return
     }
 
